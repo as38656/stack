@@ -31,8 +31,6 @@ installed_version() {
 
 install_all_packages() {
 	export DEBIAN_FRONTEND=noninteractive
-	# The vpp postinst would apply 80-vpp.conf, which asks for 1024 hugepages.
-	export VPP_INSTALL_SKIP_SYSCTL=1
 
 	apt-get update -qq
 	apt-get install -y -qq --no-install-recommends dpkg-dev binutils >/dev/null
@@ -140,6 +138,12 @@ vpp_upgrade_keeps_pci_drivers() {
 	[[ $output != *PCI* ]]
 }
 
+vpp_package_leaves_sysctl_alone() {
+	local files
+	files=$(dpkg -L vpp)
+	! grep -q "^/etc/sysctl.d/" <<<"$files" && ! grep -q "sysctl --system" /var/lib/dpkg/info/vpp.postinst
+}
+
 vpp_unit_starts_before_network() {
 	local unit
 	unit=$(cat "$(dpkg -L vpp | grep '/systemd/system/vpp\.service$')")
@@ -154,6 +158,7 @@ check "vpp-plugin-etherip needs the same vpp version" etherip_package_needs_same
 check "DPDK plugin includes the sfc driver" dpdk_has_sfc_driver
 check "a vpp upgrade leaves the PCI drivers alone" vpp_upgrade_keeps_pci_drivers
 check "vpp starts before the network, so routing daemons can wait for it" vpp_unit_starts_before_network
+check "vpp leaves the sysctl settings to the host" vpp_package_leaves_sysctl_alone
 
 if start_vpp; then
 	check "running vpp reports the commit" vpp_reports_commit
