@@ -144,10 +144,10 @@ vpp_package_leaves_sysctl_alone() {
 	! grep -q "^/etc/sysctl.d/" <<<"$files" && ! grep -q "sysctl --system" /var/lib/dpkg/info/vpp.postinst
 }
 
-vpp_unit_starts_before_network() {
+vpp_unit_has_no_network_order() {
 	local unit
 	unit=$(cat "$(dpkg -L vpp | grep '/systemd/system/vpp\.service$')")
-	grep -qx 'Before=network-pre.target' <<<"$unit" && ! grep -qE '^After=.*network(-online)?\.target' <<<"$unit"
+	! grep -qE '^(Wants|Requires|Before|After)=.*network' <<<"$unit"
 }
 
 install_all_packages
@@ -157,7 +157,7 @@ check "vpp-plugin-etherip package is built from $VPP_ETHERIP_COMMIT" etherip_pac
 check "vpp-plugin-etherip needs the same vpp version" etherip_package_needs_same_vpp
 check "DPDK plugin includes the sfc driver" dpdk_has_sfc_driver
 check "a vpp upgrade leaves the PCI drivers alone" vpp_upgrade_keeps_pci_drivers
-check "vpp starts before the network, so routing daemons can wait for it" vpp_unit_starts_before_network
+check "vpp is not ordered against the network, so it makes no ordering cycle with cloud-init" vpp_unit_has_no_network_order
 check "vpp leaves the sysctl settings to the host" vpp_package_leaves_sysctl_alone
 
 if start_vpp; then
