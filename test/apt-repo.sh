@@ -67,6 +67,14 @@ first_other_sha=$(sha256sum <"$repo/other_1.0_amd64.deb")
 publish "$(make_deb demo 1.0)"
 publish "$(make_deb demo 1.1)" "$(make_deb other 1.0)"
 
+publish "$(make_deb vpp 26.10.0-25~gabc)" "$(make_deb frr 10.6.2-0~deb13u1)"
+first_vpp_sha=$(sha256sum <"$repo/vpp_26.10.0-25.gabc_amd64.deb")
+publish "$(make_deb vpp 26.10.0-25~gabc)" "$(make_deb frr 10.6.3-0~deb13u1)"
+
+check "the previous frr version is kept after an frr update" \
+	test -f "$repo/frr_10.6.2-0.deb13u1_amd64.deb" -a -f "$repo/frr_10.6.3-0.deb13u1_amd64.deb"
+check "an unchanged vpp is listed once and not replaced" \
+	test "$(grep -c '^Package: vpp$' "$repo/Packages")" = 1 -a "$(sha256sum <"$repo/vpp_26.10.0-25.gabc_amd64.deb")" = "$first_vpp_sha"
 check "the oldest demo version is removed" test ! -e "$repo/demo_1.0.rc1_amd64.deb"
 check "the two newest demo versions are kept" \
 	test -f "$repo/demo_1.0_amd64.deb" -a -f "$repo/demo_1.1_amd64.deb"
@@ -77,6 +85,9 @@ echo "deb [signed-by=/etc/apt/keyrings/stack.gpg] file:$repo ./" >/etc/apt/sourc
 check "apt accepts the signed repository" apt-get update -qq -o APT::Update::Error-Mode=any
 check "apt sees the kept demo versions" \
 	test "$(apt-cache madison demo | awk '{ print $3 }' | xargs)" = "1.1 1.0"
+check "apt sees both frr versions" \
+	test "$(apt-cache madison frr | awk -v repo="file:$repo" '$0 ~ repo { print $3 }' | xargs)" = "10.6.3-0~deb13u1 10.6.2-0~deb13u1"
+check "the previous frr version installs" apt-get install -y -qq frr=10.6.2-0~deb13u1
 check "the packages install" apt-get install -y -qq demo other
 
 if ((failures > 0)); then

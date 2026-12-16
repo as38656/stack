@@ -3,13 +3,18 @@
   python3 -m aptrepo asset-name PATH...
   python3 -m aptrepo update --current FILE --incoming FILE --keep N
                             --packages FILE --upload FILE --remove FILE
+  python3 -m aptrepo fetch --release FILE --base-url URL --suite SUITE
+                           --component NAME --architecture ARCH --version VERSION
+                           --dest DIR PACKAGE...
 """
 
 import argparse
 import sys
+import urllib.request
 from pathlib import Path
 
 from aptrepo.index import asset_name, format_packages, update
+from aptrepo.upstream import fetch
 
 
 def main(argv: list[str]) -> None:
@@ -27,6 +32,16 @@ def main(argv: list[str]) -> None:
     upd.add_argument("--upload", type=Path, required=True, help="output: assets to upload")
     upd.add_argument("--remove", type=Path, required=True, help="output: assets to delete")
 
+    get = commands.add_parser("fetch", help="download upstream packages and check their checksums")
+    get.add_argument("--release", type=Path, required=True, help="upstream Release, signature checked")
+    get.add_argument("--base-url", required=True, help="upstream repository URL")
+    get.add_argument("--suite", required=True)
+    get.add_argument("--component", required=True)
+    get.add_argument("--architecture", required=True)
+    get.add_argument("--version", required=True, help="version of every package")
+    get.add_argument("--dest", type=Path, required=True, help="output: directory of the packages")
+    get.add_argument("packages", nargs="+")
+
     args = parser.parse_args(argv)
     if args.command == "asset-name":
         for path in args.paths:
@@ -36,6 +51,25 @@ def main(argv: list[str]) -> None:
         args.packages.write_text(format_packages(result.entries))
         args.upload.write_text("".join(f"{name}\n" for name in result.upload))
         args.remove.write_text("".join(f"{name}\n" for name in result.remove))
+    elif args.command == "fetch":
+        files = fetch(
+            release=args.release.read_text(),
+            base_url=args.base_url,
+            suite=args.suite,
+            component=args.component,
+            architecture=args.architecture,
+            packages=args.packages,
+            version=args.version,
+            get=_download,
+        )
+        for file in files:
+            (args.dest / file.name).write_bytes(file.data)
+            print(file.name)
+
+
+def _download(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=300) as response:
+        return response.read()
 
 
 if __name__ == "__main__":

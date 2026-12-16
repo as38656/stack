@@ -1,3 +1,4 @@
+import hashlib
 import io
 import tempfile
 import unittest
@@ -65,6 +66,41 @@ class CliTest(unittest.TestCase):
 
         self.assertEqual((self.dir / "upload").read_text(), "")
         self.assertEqual((self.dir / "remove").read_text(), "")
+
+    def test_fetch_writes_the_checked_packages(self):
+        deb = b"frr deb"
+        sha = hashlib.sha256(deb).hexdigest()
+        mirror = self.dir / "mirror"
+        (mirror / "pool").mkdir(parents=True)
+        (mirror / "pool" / "frr_1.0-0~deb13u1_amd64.deb").write_bytes(deb)
+        index = (
+            f"Package: frr\nVersion: 1.0-0~deb13u1\nArchitecture: amd64\n"
+            f"Filename: pool/frr_1.0-0~deb13u1_amd64.deb\nSize: {len(deb)}\nSHA256: {sha}\n"
+        ).encode()
+        (mirror / "dists" / "trixie" / "frr-1.0" / "binary-amd64").mkdir(parents=True)
+        (mirror / "dists" / "trixie" / "frr-1.0" / "binary-amd64" / "Packages").write_bytes(index)
+        release = self.dir / "Release"
+        release.write_text(
+            "Codename: trixie\nSHA256:\n"
+            f" {hashlib.sha256(index).hexdigest()} {len(index)} frr-1.0/binary-amd64/Packages\n"
+        )
+        dest = self.dir / "debs"
+        dest.mkdir()
+
+        with redirect_stdout(io.StringIO()):
+            main([
+                "fetch",
+                "--release", str(release),
+                "--base-url", mirror.as_uri(),
+                "--suite", "trixie",
+                "--component", "frr-1.0",
+                "--architecture", "amd64",
+                "--version", "1.0-0~deb13u1",
+                "--dest", str(dest),
+                "frr",
+            ])
+
+        self.assertEqual((dest / "frr_1.0-0~deb13u1_amd64.deb").read_bytes(), deb)
 
 
 if __name__ == "__main__":

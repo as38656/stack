@@ -5,9 +5,13 @@
 #   /out               built packages, one directory per component, read-only
 #   VPP_COMMIT          commit the vpp packages must be built from
 #   VPP_ETHERIP_COMMIT  commit the vpp-plugin-etherip package must be built from
+#   /stack/frr.env      FRR version the frr packages must have
 set -euo pipefail
 
 : "${VPP_COMMIT:?}" "${VPP_ETHERIP_COMMIT:?}"
+# shellcheck source=/dev/null
+source /stack/frr.env
+: "${FRR_VERSION:?}"
 
 PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/vpp_plugins
 VPP_CLI=/run/vpp/cli.sock
@@ -29,7 +33,7 @@ installed_version() {
 	dpkg-query --showformat='${Version}' --show "$1"
 }
 
-install_all_packages() {
+add_local_repo() {
 	export DEBIAN_FRONTEND=noninteractive
 
 	apt-get update -qq
@@ -40,7 +44,18 @@ install_all_packages() {
 	(cd /srv/repo && dpkg-scanpackages --multiversion . >Packages 2>/dev/null)
 	echo 'deb [trusted=yes] file:/srv/repo ./' >/etc/apt/sources.list.d/stack.list
 	apt-get update -qq
+}
 
+install_frr_like_portage() {
+	if ! apt-get install -y -qq --no-install-recommends \
+		"frr=$FRR_VERSION" "frr-pythontools=$FRR_VERSION" >/tmp/apt-install-frr.log 2>&1; then
+		cat /tmp/apt-install-frr.log
+		echo "FAIL: frr and frr-pythontools $FRR_VERSION install"
+		exit 1
+	fi
+}
+
+install_all_packages() {
 	local packages
 	packages=$(awk '/^Package:/ { print $2 }' /srv/repo/Packages | sort -u)
 	# shellcheck disable=SC2086
@@ -150,8 +165,27 @@ vpp_unit_has_no_network_order() {
 	! grep -qE '^(Wants|Requires|Before|After)=.*network' <<<"$unit"
 }
 
+frr_packages_have_pinned_version() {
+	[[ $(installed_version frr) == "$FRR_VERSION" && $(installed_version frr-pythontools) == "$FRR_VERSION" ]]
+}
+
+zebra_reports_version() {
+	local version
+	version=$(/usr/lib/frr/zebra --version)
+	grep -q "zebra version ${FRR_VERSION%%-*}" <<<"$version"
+}
+
+frr_reload_runs() {
+	/usr/lib/frr/frr-reload.py --help >/dev/null
+}
+
+add_local_repo
+install_frr_like_portage
 install_all_packages
 
+check "frr and frr-pythontools are version $FRR_VERSION" frr_packages_have_pinned_version
+check "zebra runs and reports its version" zebra_reports_version
+check "frr-reload.py from frr-pythontools runs" frr_reload_runs
 check "vpp package is built from $VPP_COMMIT" vpp_package_matches_commit
 check "vpp-plugin-etherip package is built from $VPP_ETHERIP_COMMIT" etherip_package_matches_commit
 check "vpp-plugin-etherip needs the same vpp version" etherip_package_needs_same_vpp

@@ -3,7 +3,7 @@ OUT := out/$(SUITE)
 CACHE ?= $(HOME)/.cache/as38656-stack
 BUILDER := as38656-stack-builder:$(SUITE)
 
-COMPONENTS := vpp vpp-etherip
+COMPONENTS := vpp vpp-etherip frr
 
 .PHONY: all builder $(COMPONENTS) smoke apt-test unit-test lint clean
 
@@ -11,6 +11,7 @@ COMPONENTS := vpp vpp-etherip
 all:
 	$(MAKE) vpp
 	$(MAKE) vpp-etherip
+	$(MAKE) frr
 
 builder:
 	docker build --build-arg SUITE=$(SUITE) -t $(BUILDER) -f build/builder.Dockerfile build

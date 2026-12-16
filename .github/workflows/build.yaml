@@ -98,8 +98,31 @@ jobs:
           path: ${{ env.OUT }}/vpp-etherip/*.deb
           if-no-files-found: error
 
+  frr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cached packages
+        id: debs
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.OUT }}/frr
+          key: frr-debs-trixie-${{ hashFiles('frr.env', 'keys/frr.asc', 'Makefile', 'build/builder.Dockerfile', 'build/lib.sh', 'build/frr.sh', 'aptrepo/__main__.py', 'aptrepo/upstream.py') }}
+
+      - name: Fetch
+        if: steps.debs.outputs.cache-hit != 'true'
+        run: make frr CACHE="$PWD/.cache"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debs-frr
+          path: ${{ env.OUT }}/frr/*.deb
+          if-no-files-found: error
+
   smoke:
-    needs: [vpp, vpp-etherip]
+    needs: [vpp, vpp-etherip, frr]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -117,6 +140,11 @@ jobs:
         with:
           name: debs-vpp-etherip
           path: ${{ env.OUT }}/vpp-etherip
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: debs-frr
+          path: ${{ env.OUT }}/frr
 
       - name: Smoke test
         run: make smoke
