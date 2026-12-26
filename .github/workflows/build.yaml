@@ -25,7 +25,7 @@ jobs:
       - name: Cache keys
         id: key
         run: |
-          echo "debs=vpp-debs-trixie-$(scripts/component-commit.sh vpp)-${{ hashFiles('Makefile', 'build/builder.Dockerfile', 'build/lib.sh', 'build/vpp.sh') }}" >>"$GITHUB_OUTPUT"
+          echo "debs=vpp-debs-trixie-$(scripts/component-commit.sh vpp)-${{ hashFiles('Makefile', 'build/builder.Dockerfile', 'build/lib.sh', 'build/vpp.sh', 'build/vpp-libraries.sh') }}" >>"$GITHUB_OUTPUT"
           echo "ext-deps=vpp-ext-deps-trixie-$(git -C vpp rev-parse HEAD:build/external)" >>"$GITHUB_OUTPUT"
 
       - name: Cached packages
@@ -53,7 +53,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: debs-vpp
-          path: ${{ env.OUT }}/vpp/*.deb
+          path: |
+            ${{ env.OUT }}/vpp/*.deb
+            ${{ env.OUT }}/vpp/*.json
           if-no-files-found: error
 
   vpp-etherip:

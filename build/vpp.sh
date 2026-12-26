@@ -25,4 +25,9 @@ fi
 
 make UNATTENDED=y pkg-deb
 
-publish vpp build-root/*.deb
+version=$(dpkg-deb --field build-root/vpp_*.deb Version)
+libraries=/work/vpp-libraries_${version//\~/.}.json
+/stack/build/vpp-libraries.sh /work/vpp "$version" >"$libraries"
+cat "$libraries"
+
+publish vpp build-root/*.deb "$libraries"

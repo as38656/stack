@@ -69,7 +69,7 @@ jobs:
       - name: GitHub release
         run: |
           scripts/release-notes.sh debs/*/*.deb >notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md debs/*/*.deb
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md debs/*/*.deb debs/debs-vpp/*.json
 
       - name: APT repository
         env:

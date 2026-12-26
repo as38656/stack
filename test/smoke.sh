@@ -98,6 +98,13 @@ vpp_package_matches_commit() {
 	[[ $(installed_version vpp) == *"~g${VPP_COMMIT:0:7}"* ]]
 }
 
+vpp_library_list_matches_package() {
+	local version list
+	version=$(installed_version vpp)
+	list=/out/vpp/vpp-libraries_${version//\~/.}.json
+	grep -qF "\"vpp\": \"$version\"" "$list" && grep -q '"name": "dpdk", "version": "[0-9]' "$list"
+}
+
 etherip_package_matches_commit() {
 	[[ $(installed_version vpp-plugin-etherip) == *".g${VPP_ETHERIP_COMMIT:0:12}+vpp"* ]]
 }
@@ -187,6 +194,7 @@ check "frr and frr-pythontools are version $FRR_VERSION" frr_packages_have_pinne
 check "zebra runs and reports its version" zebra_reports_version
 check "frr-reload.py from frr-pythontools runs" frr_reload_runs
 check "vpp package is built from $VPP_COMMIT" vpp_package_matches_commit
+check "the list of the libraries in vpp is of the same version" vpp_library_list_matches_package
 check "vpp-plugin-etherip package is built from $VPP_ETHERIP_COMMIT" etherip_package_matches_commit
 check "vpp-plugin-etherip needs the same vpp version" etherip_package_needs_same_vpp
 check "DPDK plugin includes the sfc driver" dpdk_has_sfc_driver
