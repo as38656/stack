@@ -74,5 +74,5 @@ jobs:
       - name: APT repository
         env:
           APT_SUITE: trixie
-          APT_KEEP: 5
+          APT_KEEP: 8
         run: scripts/publish-apt.sh debs/*/*.deb
